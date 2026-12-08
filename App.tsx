@@ -7,7 +7,16 @@ import HomeView from './views/HomeView';
 import LoginView from './views/LoginView';
 import ResetPasswordView from './views/ResetPasswordView';
 import BottomNav from './components/BottomNav';
-import { ModeInfoModal, AppMode } from './components/ModeModals';
+import { ModeInfoModal, AppMode, isModeInfoHidden } from './components/ModeModals';
+
+const TRADES_HELP = [
+    "Automaticamente toda carta que tiver mais de uma cópia será incluída numa pasta chamada Pasta de Repetidas. Essa pasta serve para você e seus amigos verem o que você tem disponível para troca.",
+    "As cartas registradas no modo full, podem ser qualificadas de acordo com a sua qualidade (NM, SP, MP, HP ou D) e você pode também colocar o valor das cartas.",
+    "Você pode enviar o link das suas pastas para que os outros colecionadores vejam sem ter o aplicativo baixado.",
+    "As trocas feitas dentro do app, automaticamente removem as cartas que saíram de suas pastas e adicionam as que entraram de acordo com a qualidade, preço e quantidade que o colecionador original colocou.",
+    "Você pode criar pastas personalizadas (como por exemplo uma pasta física sua que leva sempre aos eventos ou lojas) dessa forma as outras pessoas ver suas cartas sem mesmo precisar ver a sua pasta física, elas já podem escolher as cartas que querem trocar ou comprar, e você recebe uma notificação de troca ou venda em andamento. Você pode simplesmente receber em dinheiro (fora da plataforma, do jeito que você achar melhor e sem taxas) ou visualizar a pasta do seu amigo pelo app, escolher as cartas que quer e o próprio app já calcula quanto cada um deve pagar ou receber.",
+    "IMPORTANTE: As trocas realizadas aqui são feitas exclusivamente diante a presença de outro colecionador, a ideia é agilizar o processo de escolha das cartas e pesquisa de preços, no momento que as trocas forem feitas você deve entregar e/ou receber as cartas. Lembre-se esse aplicativo reflete a sua coleção física de cartas para organizar de forma eficiente o que você possui na vida real.",
+];
 import { isStandardMode } from './db';
 
 // Home é a tela inicial (precisa estar pronta já no primeiro carregamento); Coleção/Trocas/
@@ -71,6 +80,7 @@ const App: React.FC = () => {
   // esse é o único jeito de perguntar "quer mesmo sair?" com uma mensagem de verdade.
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
   const [modeInfo, setModeInfo] = useState<AppMode | null>(null);
+  const showModeInfo = (mode: AppMode) => { if (!isModeInfoHidden(mode)) setModeInfo(mode); };
 
   // Não usa react-router (o app inteiro navega por estado de aba, nunca por URL) - esse é o
   // único caminho que precisa mesmo de uma URL de verdade, pra poder ser aberto por quem nunca
@@ -316,11 +326,17 @@ const App: React.FC = () => {
                 <h2 className="text-2xl text-slate-800">Trocas</h2>
                 <p className="text-slate-400 text-xs">As Trocas só funcionam no Full Mode, que registra quantidade, qualidade, idioma e preço de cada carta.</p>
                 <button
-                  onClick={() => { handleUpdateUser({ ...user, appMode: 'full' }); setModeInfo('full'); }}
+                  onClick={() => { handleUpdateUser({ ...user, appMode: 'full' }); showModeInfo('full'); }}
                   className="px-5 py-2.5 bg-[#616895] text-white text-sm rounded-md"
                 >
                   Mudar para o Full Mode
                 </button>
+                <div className="text-left pt-4 space-y-2">
+                  <h3 className="text-sm font-semibold text-slate-700">Como funcionam as Trocas?</h3>
+                  {TRADES_HELP.map((text, i) => (
+                    <p key={i} className="text-xs text-slate-500 leading-relaxed">{i + 1} - {text}</p>
+                  ))}
+                </div>
               </div>
             ) : (
               <TradesView user={user} onUpdateUser={handleUpdateUser} />
@@ -440,7 +456,7 @@ const App: React.FC = () => {
               key={mode}
               onClick={() => {
                 if ((user.appMode || 'full') !== mode) handleUpdateUser({ ...user, appMode: mode });
-                setModeInfo(mode);
+                showModeInfo(mode);
               }}
               className={`flex-1 py-1.5 rounded-sm text-[11px] transition-all ${(user.appMode || 'full') === mode ? 'bg-white text-[var(--color-primary)] shadow-[var(--shadow-tab)] font-medium' : 'text-[var(--color-text-muted)]'}`}
             >

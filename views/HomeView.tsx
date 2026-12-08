@@ -82,10 +82,13 @@ const HomeView: React.FC<HomeViewProps> = ({
   const [tierPicked, setTierPicked] = useState(false);
   const [confirmMaster, setConfirmMaster] = useState<{ card: Card; variation: string; copies: number } | null>(null);
   const standard = isStandardMode(user);
-  const masterAvailable = Object.keys(setVariantFlags).length > 0;
+  const [flagsLoading, setFlagsLoading] = useState(true);
+  // Master fica disponível enquanto as variações carregam (mostra "Carregando...") e some só
+  // se o carregamento terminou sem nada (API fora do ar) - aí cai pra Base/Complete.
+  const masterShown = Object.keys(setVariantFlags).length > 0 || flagsLoading;
   const tier: SetTierFilter = !standard
     ? setTierFilter
-    : !masterAvailable
+    : !masterShown
       ? (setTierFilter === 'master' ? 'complete' : setTierFilter)
       : tierPicked ? setTierFilter : 'master';
   const [globalSearchResults, setGlobalSearchResults] = useState<Card[]>([]);
@@ -210,9 +213,22 @@ const HomeView: React.FC<HomeViewProps> = ({
     let cancelled = false;
     setTierPicked(false);
     setSetVariantFlags({});
-    fetchSetVariantFlags(selectedSet.id).then((flags) => {
-      if (!cancelled) setSetVariantFlags(flags);
-    });
+    setFlagsLoading(true);
+    // Set com cache frio pode estourar o timeout do cliente (o servidor segue trabalhando e
+    // cacheia mesmo assim) - tenta de novo até 2 vezes antes de desistir do Master Set.
+    (async () => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const flags = await fetchSetVariantFlags(selectedSet.id);
+        if (cancelled) return;
+        if (Object.keys(flags).length > 0 || attempt === 2) {
+          setSetVariantFlags(flags);
+          setFlagsLoading(false);
+          return;
+        }
+        await new Promise((r) => setTimeout(r, 5000));
+        if (cancelled) return;
+      }
+    })();
     return () => {
       cancelled = true;
     };
@@ -584,7 +600,7 @@ const HomeView: React.FC<HomeViewProps> = ({
             ['base', 'Base set'],
             ['complete', 'Complete set'],
             ['master', 'Master set'],
-          ] as [SetTierFilter, string][]).filter(([value]) => !(standard && !masterAvailable && value === 'master')).map(([value, label]) => (
+          ] as [SetTierFilter, string][]).filter(([value]) => !(standard && !masterShown && value === 'master')).map(([value, label]) => (
             <button
               key={value}
               onClick={() => { setSetTierFilter(value); setTierPicked(true); }}
