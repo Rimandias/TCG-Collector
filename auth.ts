@@ -135,6 +135,7 @@ export const persistUser = async (user: User, baseline?: Record<string, UserCard
     avatarUrl: user.avatarUrl,
     folders: user.folders || [],
     wishlist: user.wishlist || [],
+    appMode: user.appMode || 'full',
   };
   if (baseline) {
     payload.cardsDiff = computeCardsDiff(baseline, user.ownedCards);

@@ -1,9 +1,10 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Card, User, CardCondition } from '../types';
-import { updateCardStatus, getCardTotalQuantity, getNormalizedVariations, getCompleteCardNumber, adjustLanguageQuantity, getDefaultVariationType, getCardVariationTypes, ensureVariationSlot } from '../db';
+import { updateCardStatus, getCardTotalQuantity, getNormalizedVariations, getCompleteCardNumber, adjustLanguageQuantity, getDefaultVariationType, getCardVariationTypes, ensureVariationSlot, isStandardMode } from '../db';
 import { fetchCardVariants, peekCachedCardVariants } from '../api';
 import CardImage from './CardImage';
+import { ConfirmRemoveModal } from './ModeModals';
 
 export type CardViewMode = 'grid3' | 'grid6' | 'list';
 
@@ -23,6 +24,8 @@ const CardItem: React.FC<CardItemProps> = ({ card, user, onUpdateUser, onShowInf
   };
 
   const totalQuantity = getCardTotalQuantity(cardData.variations);
+  const standard = isStandardMode(user);
+  const [confirmRemove, setConfirmRemove] = useState(false);
 
   // Uma chamada a /api/tcg/card-variants leva ~1s de ida e volta (rede até o Render/
   // Supabase) mesmo já cacheada no servidor - esperar por ela antes de aplicar o toque
@@ -56,6 +59,24 @@ const CardItem: React.FC<CardItemProps> = ({ card, user, onUpdateUser, onShowInf
       onUpdateUser(updateCardStatus(latestUser, card.id, isToggle ? { isOwned: true, variations: latestNormalized } : { variations: latestNormalized }));
     });
   };
+
+  // Standard mode: clicar marca (1x NM) ou desmarca. Com mais de 1 cópia, pede confirmação
+  // antes de apagar tudo (variations: {} zera todas as variações/condições/preços/idiomas).
+  const toggleOwnedStandard = () => {
+    if (totalQuantity === 0) return toggleOwned();
+    if (totalQuantity > 1) return setConfirmRemove(true);
+    onUpdateUser(updateCardStatus(user, card.id, { variations: {} }));
+  };
+
+  const confirmModal = confirmRemove && (
+    <ConfirmRemoveModal
+      copies={totalQuantity}
+      onCancel={() => setConfirmRemove(false)}
+      onConfirm={() => { setConfirmRemove(false); onUpdateUser(updateCardStatus(user, card.id, { variations: {} })); }}
+    />
+  );
+
+  const clickCard = () => (standard ? toggleOwnedStandard() : toggleOwned());
 
   const toggleOwned = () => {
     // Se não tiver nenhuma, ao clicar na carta marcamos como possuída - na variação que a
@@ -184,7 +205,7 @@ const CardItem: React.FC<CardItemProps> = ({ card, user, onUpdateUser, onShowInf
     return (
       <div className="flex items-center gap-3 bg-white border border-slate-100 rounded-xl p-2 shadow-sm animate-in fade-in duration-200">
         <button
-          onClick={toggleOwned}
+          onClick={clickCard}
           className={`relative flex-shrink-0 w-9 h-9 rounded-lg flex items-center justify-center transition-colors ${isColor ? 'bg-[#616895] text-white' : 'bg-slate-100 text-slate-300'}`}
           title={isColor ? 'Possui esta carta' : 'Marcar como possuída'}
         >
@@ -202,41 +223,45 @@ const CardItem: React.FC<CardItemProps> = ({ card, user, onUpdateUser, onShowInf
           <span className="text-[10px] text-slate-400 font-mono">#{getCompleteCardNumber(card)} · {card.rarity}</span>
         </button>
 
+        {standard ? (
+          <button onClick={() => onShowInfo(card)} className="px-3 h-8 flex-shrink-0 bg-slate-50 border border-slate-200 rounded-full text-[9px] text-slate-500 tracking-tight hover:bg-slate-100 transition-colors">+ Info</button>
+        ) : (
         <div className="flex items-center bg-slate-50 border border-slate-200 rounded-full overflow-hidden h-8 flex-shrink-0">
-          <button
-            onClick={() => adjustQuantity(-1)}
-            className="w-7 h-full flex items-center justify-center text-slate-400 hover:text-red-500 transition-colors"
-          >
-            -
-          </button>
-          {editingQuantity ? (
-            <input
-              type="text"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              autoFocus
-              value={draftQuantity}
-              onClick={(e) => e.stopPropagation()}
-              onChange={(e) => setDraftQuantity(e.target.value.replace(/[^0-9]/g, ''))}
-              onBlur={commitQuantity}
-              onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
-              className="w-6 text-center text-[11px] text-[#616895] tabular-nums bg-white border border-[#616895] rounded outline-none"
-            />
-          ) : (
-            <span
-              onClick={startEditingQuantity}
-              className="w-6 text-center text-[11px] text-[#616895] tabular-nums cursor-pointer"
+            <button
+              onClick={() => adjustQuantity(-1)}
+              className="w-7 h-full flex items-center justify-center text-slate-400 hover:text-red-500 transition-colors"
             >
-              {totalQuantity}
-            </span>
-          )}
-          <button
-            onClick={() => adjustQuantity(1)}
-            className="w-7 h-full flex items-center justify-center text-slate-400 hover:text-emerald-500 transition-colors"
-          >
-            +
-          </button>
-        </div>
+              -
+            </button>
+            {editingQuantity ? (
+              <input
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                autoFocus
+                value={draftQuantity}
+                onClick={(e) => e.stopPropagation()}
+                onChange={(e) => setDraftQuantity(e.target.value.replace(/[^0-9]/g, ''))}
+                onBlur={commitQuantity}
+                onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
+                className="w-6 text-center text-[11px] text-[#616895] tabular-nums bg-white border border-[#616895] rounded outline-none"
+              />
+            ) : (
+              <span
+                onClick={startEditingQuantity}
+                className="w-6 text-center text-[11px] text-[#616895] tabular-nums cursor-pointer"
+              >
+                {totalQuantity}
+              </span>
+            )}
+            <button
+              onClick={() => adjustQuantity(1)}
+              className="w-7 h-full flex items-center justify-center text-slate-400 hover:text-emerald-500 transition-colors"
+            >
+              +
+            </button>
+          </div>
+        )}
 
         <div className="flex items-center gap-1 flex-shrink-0">
           <button
@@ -249,6 +274,7 @@ const CardItem: React.FC<CardItemProps> = ({ card, user, onUpdateUser, onShowInf
             </svg>
           </button>
         </div>
+        {confirmModal}
       </div>
     );
   }
@@ -259,7 +285,7 @@ const CardItem: React.FC<CardItemProps> = ({ card, user, onUpdateUser, onShowInf
     <div className="flex flex-col gap-2 bg-white animate-in zoom-in-95 duration-200 group mb-4">
       {/* Imagem da Carta */}
       <div
-        onClick={toggleOwned}
+        onClick={clickCard}
         className="relative aspect-[2/2.8] overflow-hidden rounded-md cursor-pointer transition-transform active:scale-95 shadow-sm border border-slate-100"
       >
         <CardImage
@@ -284,6 +310,8 @@ const CardItem: React.FC<CardItemProps> = ({ card, user, onUpdateUser, onShowInf
       {/* Controladores (Estilo Pílula) */}
       <div className="flex flex-col gap-2">
         <div className={`flex items-center bg-slate-50 border border-slate-200 rounded-full overflow-hidden shadow-sm ${isCompact ? 'h-7' : 'h-8'}`}>
+          {!standard && (
+            <>
           {/* Seletor de Quantidade */}
           <div className="flex items-center flex-1 justify-between px-1 border-r border-slate-200 h-full">
             <button
@@ -320,11 +348,13 @@ const CardItem: React.FC<CardItemProps> = ({ card, user, onUpdateUser, onShowInf
               +
             </button>
           </div>
+            </>
+          )}
 
           {/* Botão + Info */}
           <button
             onClick={(e) => { e.stopPropagation(); onShowInfo(card); }}
-            className={`flex-[1.2] text-slate-500 tracking-tight h-full hover:bg-slate-100 transition-colors ${isCompact ? 'text-[7px]' : 'text-[9px]'}`}
+            className={`${standard ? 'flex-1' : 'flex-[1.2]'} text-slate-500 tracking-tight h-full hover:bg-slate-100 transition-colors ${isCompact ? 'text-[7px]' : 'text-[9px]'}`}
           >
             + Info
           </button>
@@ -349,6 +379,7 @@ const CardItem: React.FC<CardItemProps> = ({ card, user, onUpdateUser, onShowInf
           </div>
         </div>
       </div>
+      {confirmModal}
     </div>
   );
 };

@@ -7,6 +7,8 @@ import HomeView from './views/HomeView';
 import LoginView from './views/LoginView';
 import ResetPasswordView from './views/ResetPasswordView';
 import BottomNav from './components/BottomNav';
+import { ModeInfoModal, AppMode } from './components/ModeModals';
+import { isStandardMode } from './db';
 
 // Home é a tela inicial (precisa estar pronta já no primeiro carregamento); Coleção/Trocas/
 // Opções só são abertas quando o usuário troca de aba, então carregar seu código sob demanda
@@ -68,6 +70,7 @@ const App: React.FC = () => {
   // sendo salvo - navegadores não permitem customizar o texto do beforeunload nativo, então
   // esse é o único jeito de perguntar "quer mesmo sair?" com uma mensagem de verdade.
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
+  const [modeInfo, setModeInfo] = useState<AppMode | null>(null);
 
   // Não usa react-router (o app inteiro navega por estado de aba, nunca por URL) - esse é o
   // único caminho que precisa mesmo de uma URL de verdade, pra poder ser aberto por quem nunca
@@ -308,7 +311,20 @@ const App: React.FC = () => {
       case AppTab.TRADES:
         return (
           <Suspense fallback={<ViewLoadingFallback />}>
-            <TradesView user={user} onUpdateUser={handleUpdateUser} />
+            {isStandardMode(user) ? (
+              <div className="px-6 pt-8 text-center space-y-3 animate-in fade-in duration-500">
+                <h2 className="text-2xl text-slate-800">Trocas</h2>
+                <p className="text-slate-400 text-xs">As Trocas só funcionam no Full Mode, que registra quantidade, qualidade, idioma e preço de cada carta.</p>
+                <button
+                  onClick={() => { handleUpdateUser({ ...user, appMode: 'full' }); setModeInfo('full'); }}
+                  className="px-5 py-2.5 bg-[#616895] text-white text-sm rounded-md"
+                >
+                  Mudar para o Full Mode
+                </button>
+              </div>
+            ) : (
+              <TradesView user={user} onUpdateUser={handleUpdateUser} />
+            )}
           </Suspense>
         );
       case AppTab.DECKS:
@@ -415,6 +431,26 @@ const App: React.FC = () => {
           <img src={user.avatarUrl} alt="User" className="w-8 h-8 rounded-full bg-slate-100 object-cover border border-slate-200" />
         </div>
       </header>
+
+      {/* Toggle Full / Standard: troca o modo (salvo no perfil) e explica o modo escolhido. */}
+      <div className="flex-shrink-0 px-4 py-1.5 bg-white border-b border-slate-100">
+        <div className="flex bg-[var(--color-surface)] p-0.5 rounded-md border border-[var(--color-border)]">
+          {([['full', 'Full mode'], ['standard', 'Standard mode']] as [AppMode, string][]).map(([mode, label]) => (
+            <button
+              key={mode}
+              onClick={() => {
+                if ((user.appMode || 'full') !== mode) handleUpdateUser({ ...user, appMode: mode });
+                setModeInfo(mode);
+              }}
+              className={`flex-1 py-1.5 rounded-sm text-[11px] transition-all ${(user.appMode || 'full') === mode ? 'bg-white text-[var(--color-primary)] shadow-[var(--shadow-tab)] font-medium' : 'text-[var(--color-text-muted)]'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {modeInfo && <ModeInfoModal mode={modeInfo} onClose={() => setModeInfo(null)} />}
 
       {/* md:px-32 dá ~128px de respiro nas laterais no desktop, sem mexer no header nem no
           menu inferior (ambos fora deste elemento) - no mobile fica sem padding extra, igual

@@ -9,7 +9,8 @@ import CardModal from '../components/CardModal';
 import SetProgressBar from '../components/SetProgressBar';
 import TierDots from '../components/TierDots';
 import MasterSetTile from '../components/MasterSetTile';
-import { getCardTotalQuantity, getCompleteCardNumber, getCardEstimatedValue, getNormalizedVariations, getVariationSubtotal, getDefaultVariationType, reconcileVariationsWithApiFlags, getConfirmedVariationTypes, getVariationSlot, ensureVariationSlot } from '../db';
+import { ConfirmRemoveModal } from '../components/ModeModals';
+import { getCardTotalQuantity, getCompleteCardNumber, getCardEstimatedValue, getNormalizedVariations, getVariationSubtotal, getDefaultVariationType, reconcileVariationsWithApiFlags, getConfirmedVariationTypes, getVariationSlot, ensureVariationSlot, isStandardMode, updateCardStatus, emptyConditionRecord } from '../db';
 import { getInitialCardViewMode, saveCardViewMode, getCardGridClassName } from '../viewMode';
 import { getSetTierStats, getSetTierStatsFromCounts } from '../setProgress';
 
@@ -76,6 +77,17 @@ const HomeView: React.FC<HomeViewProps> = ({
   // sempre. 'base' esconde as secretas. 'master' explode cada carta em uma cópia por
   // variação que a TCGdex confirma que ela tem (ver masterEntries) e não é editável.
   const [setTierFilter, setSetTierFilter] = useState<SetTierFilter>('complete');
+  // Standard mode abre cada coleção em Master Set (se a API já trouxe as variações) até o
+  // usuário escolher outra aba; sem as variações, só Base/Complete existem.
+  const [tierPicked, setTierPicked] = useState(false);
+  const [confirmMaster, setConfirmMaster] = useState<{ card: Card; variation: string; copies: number } | null>(null);
+  const standard = isStandardMode(user);
+  const masterAvailable = Object.keys(setVariantFlags).length > 0;
+  const tier: SetTierFilter = !standard
+    ? setTierFilter
+    : !masterAvailable
+      ? (setTierFilter === 'master' ? 'complete' : setTierFilter)
+      : tierPicked ? setTierFilter : 'master';
   const [globalSearchResults, setGlobalSearchResults] = useState<Card[]>([]);
   const [searchingGlobal, setSearchingGlobal] = useState(false);
   const [viewMode, setViewMode] = useState<CardViewMode>(getInitialCardViewMode);
@@ -196,6 +208,7 @@ const HomeView: React.FC<HomeViewProps> = ({
       return;
     }
     let cancelled = false;
+    setTierPicked(false);
     setSetVariantFlags({});
     fetchSetVariantFlags(selectedSet.id).then((flags) => {
       if (!cancelled) setSetVariantFlags(flags);
@@ -277,7 +290,7 @@ const HomeView: React.FC<HomeViewProps> = ({
   }, [setsInSeries, user.ownedCards]);
 
   const filteredCards = useMemo(() => {
-    let base = setTierFilter === 'base' ? setCards.filter(c => !c.isSecret) : setCards;
+    let base = tier === 'base' ? setCards.filter(c => !c.isSecret) : setCards;
     if (filterTab === 'restantes') {
       base = setCards.filter(card => {
         const cardData = user.ownedCards[card.id];
@@ -300,7 +313,7 @@ const HomeView: React.FC<HomeViewProps> = ({
     }
 
     return base;
-  }, [setCards, setTierFilter, filterTab, searchQuery, user.ownedCards]);
+  }, [setCards, tier, filterTab, searchQuery, user.ownedCards]);
 
   // Master Set: cada carta vira uma entrada por variação que a TCGdex confirma que ela tem
   // (setVariantFlags, ver GET /tcg/sets/:id/variant-flags) - cartas sem esse dado ainda
@@ -313,7 +326,7 @@ const HomeView: React.FC<HomeViewProps> = ({
     owned: boolean;
   }
   const masterEntries = useMemo((): MasterEntry[] => {
-    if (setTierFilter !== 'master') return [];
+    if (tier !== 'master') return [];
     const q = searchQuery.toLowerCase().trim();
     const entries: MasterEntry[] = [];
     for (const card of setCards) {
@@ -332,7 +345,28 @@ const HomeView: React.FC<HomeViewProps> = ({
       }
     }
     return entries;
-  }, [setTierFilter, setCards, setVariantFlags, user.ownedCards, filterTab, searchQuery]);
+  }, [tier, setCards, setVariantFlags, user.ownedCards, filterTab, searchQuery]);
+
+  // Standard mode, Master Set: clicar no tile marca 1x NM daquela variação, ou desmarca. Com
+  // mais de 1 cópia da variação, pede confirmação antes de apagar tudo.
+  const clearMasterVariation = (card: Card, variation: string) => {
+    const normalized = getNormalizedVariations(user.ownedCards[card.id]?.variations || {});
+    normalized[variation] = emptyConditionRecord();
+    onUpdateUser(updateCardStatus(user, card.id, { variations: normalized }));
+  };
+
+  const toggleMasterEntry = (entry: MasterEntry) => {
+    const normalized = getNormalizedVariations(user.ownedCards[entry.card.id]?.variations || {});
+    const copies = getVariationSubtotal(getVariationSlot(normalized, entry.variation));
+    if (copies === 0) {
+      ensureVariationSlot(normalized, entry.variation)[CardCondition.NM].quantity = 1;
+      onUpdateUser(updateCardStatus(user, entry.card.id, { variations: normalized }));
+    } else if (copies > 1) {
+      setConfirmMaster({ card: entry.card, variation: entry.variation, copies });
+    } else {
+      clearMasterVariation(entry.card, entry.variation);
+    }
+  };
 
   // Marca de uma vez todas as cartas da coleção atual que ainda não são possuídas como 1x NM,
   // sem sobrescrever cartas já possuídas. Nem toda carta tem a variação Standard (promos,
@@ -550,24 +584,26 @@ const HomeView: React.FC<HomeViewProps> = ({
             ['base', 'Base set'],
             ['complete', 'Complete set'],
             ['master', 'Master set'],
-          ] as [SetTierFilter, string][]).map(([value, label]) => (
+          ] as [SetTierFilter, string][]).filter(([value]) => !(standard && !masterAvailable && value === 'master')).map(([value, label]) => (
             <button
               key={value}
-              onClick={() => setSetTierFilter(value)}
-              className={`flex-1 py-2 rounded-sm text-xs transition-all ${setTierFilter === value ? 'bg-white text-[var(--color-primary)] shadow-[var(--shadow-tab)] font-medium' : 'text-[var(--color-text-muted)]'}`}
+              onClick={() => { setSetTierFilter(value); setTierPicked(true); }}
+              className={`flex-1 py-2 rounded-sm text-xs transition-all ${tier === value ? 'bg-white text-[var(--color-primary)] shadow-[var(--shadow-tab)] font-medium' : 'text-[var(--color-text-muted)]'}`}
             >
               {label}
             </button>
           ))}
         </div>
 
-        {setTierFilter === 'master' && (
+        {tier === 'master' && (
           <p className="text-[9px] text-slate-400 mt-3 px-1">
-            Somente leitura - mostra 1 carta por variação que ela realmente tem, colorida conforme você já registrou pelo menos 1 unidade daquela variação específica.
+            {standard
+              ? 'Mostra 1 carta por variação que ela realmente tem (inclui Reverse Foil etc.) - toque na carta para marcar ou desmarcar que você a possui.'
+              : 'Somente leitura - mostra 1 carta por variação que ela realmente tem, colorida conforme você já registrou pelo menos 1 unidade daquela variação específica.'}
           </p>
         )}
 
-        {setTierFilter !== 'master' && (
+        {tier !== 'master' && (
           <button
             onClick={handleSelectAllInSet}
             className="mt-3 w-full py-2.5 bg-white border border-[var(--color-border-strong)] text-[var(--color-text-muted)] text-sm rounded-md shadow-[var(--shadow-tab)] hover:bg-slate-50 transition-colors"
@@ -577,7 +613,7 @@ const HomeView: React.FC<HomeViewProps> = ({
         )}
 
         <div className={`mt-4 ${getCardGridClassName(viewMode)}`}>
-          {setTierFilter === 'master' ? (
+          {tier === 'master' ? (
             loadingCards ? (
               [...Array(6)].map((_, i) => <div key={i} className="aspect-[2/2.8] bg-slate-100 animate-pulse rounded-xl" />)
             ) : masterEntries.length === 0 ? (
@@ -594,6 +630,8 @@ const HomeView: React.FC<HomeViewProps> = ({
                   variation={entry.variation}
                   owned={entry.owned}
                   viewMode={viewMode}
+                  onToggle={standard ? () => toggleMasterEntry(entry) : undefined}
+                  onShowInfo={standard ? () => setInfoCard(entry.card) : undefined}
                 />
               ))
             )
@@ -623,6 +661,13 @@ const HomeView: React.FC<HomeViewProps> = ({
             user={user} 
             onUpdateUser={onUpdateUser} 
             onClose={() => setInfoCard(null)} 
+          />
+        )}
+        {confirmMaster && (
+          <ConfirmRemoveModal
+            copies={confirmMaster.copies}
+            onCancel={() => setConfirmMaster(null)}
+            onConfirm={() => { clearMasterVariation(confirmMaster.card, confirmMaster.variation); setConfirmMaster(null); }}
           />
         )}
       </div>
