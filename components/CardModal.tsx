@@ -247,20 +247,20 @@ const CardModal: React.FC<CardModalProps> = ({ card, user, onUpdateUser, onClose
         </div>
 
         {/* Navigation Tabs */}
-        {!standard && <div className="flex border-t border-slate-50 flex-shrink-0">
-          <button 
+        <div className="flex border-t border-slate-50 flex-shrink-0">
+          {!standard && <button 
             onClick={() => setActiveTab('variations')}
-            className={`flex-1 py-3 text-[10px] uppercase tracking-widest transition-colors font-semibold ${activeTab === 'variations' ? 'text-[#616895] border-b-2 border-[#616895]' : 'text-slate-300 hover:text-slate-400'}`}
+            className={`flex-1 py-3 text-[10px] uppercase tracking-widest transition-colors font-semibold ${tab === 'variations' ? 'text-[#616895] border-b-2 border-[#616895]' : 'text-slate-300 hover:text-slate-400'}`}
           >
             Variações
-          </button>
+          </button>}
           <button 
             onClick={() => setActiveTab('price')}
-            className={`flex-1 py-3 text-[10px] uppercase tracking-widest transition-colors font-semibold ${activeTab === 'price' ? 'text-[#616895] border-b-2 border-[#616895]' : 'text-slate-300 hover:text-slate-400'}`}
+            className={`flex-1 py-3 text-[10px] uppercase tracking-widest transition-colors font-semibold ${tab === 'price' ? 'text-[#616895] border-b-2 border-[#616895]' : 'text-slate-300 hover:text-slate-400'}`}
           >
             Preço Médio
           </button>
-        </div>}
+        </div>
 
         {/* Active Tab Content */}
         <div className="px-4 pb-4 pt-2 flex-1 overflow-y-auto min-h-0">
