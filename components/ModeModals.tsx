@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 export type AppMode = 'full' | 'standard';
 
@@ -13,19 +13,36 @@ const MODE_INFO: Record<AppMode, { title: string; text: string }> = {
   },
 };
 
+const hiddenKey = (mode: AppMode) => `hideModeInfo:${mode}`;
+// Preferência por aparelho (localStorage); try/catch porque o storage pode estar bloqueado.
+export const isModeInfoHidden = (mode: AppMode): boolean => {
+  try { return localStorage.getItem(hiddenKey(mode)) === '1'; } catch { return false; }
+};
+
 const Overlay: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div className="fixed inset-0 z-[110] bg-black/40 flex items-center justify-center px-6">
     <div className="bg-white rounded-2xl shadow-xl px-6 py-5 flex flex-col gap-3 max-w-sm w-full">{children}</div>
   </div>
 );
 
-export const ModeInfoModal: React.FC<{ mode: AppMode; onClose: () => void }> = ({ mode, onClose }) => (
-  <Overlay>
-    <h3 className="text-base font-semibold text-slate-800">{MODE_INFO[mode].title}</h3>
-    <p className="text-xs text-slate-500 leading-relaxed">{MODE_INFO[mode].text}</p>
-    <button onClick={onClose} className="w-full py-2.5 bg-[#616895] text-white text-sm rounded-md">Entendi</button>
-  </Overlay>
-);
+export const ModeInfoModal: React.FC<{ mode: AppMode; onClose: () => void }> = ({ mode, onClose }) => {
+  const [dontShow, setDontShow] = useState(false);
+  const close = () => {
+    if (dontShow) { try { localStorage.setItem(hiddenKey(mode), '1'); } catch { /* sem storage: pergunta de novo da próxima vez */ } }
+    onClose();
+  };
+  return (
+    <Overlay>
+      <h3 className="text-base font-semibold text-slate-800">{MODE_INFO[mode].title}</h3>
+      <p className="text-xs text-slate-500 leading-relaxed">{MODE_INFO[mode].text}</p>
+      <label className="flex items-center gap-2 text-xs text-slate-500 cursor-pointer">
+        <input type="checkbox" checked={dontShow} onChange={(e) => setDontShow(e.target.checked)} className="w-4 h-4" />
+        Não mostrar novamente
+      </label>
+      <button onClick={close} className="w-full py-2.5 bg-[#616895] text-white text-sm rounded-md">Entendi</button>
+    </Overlay>
+  );
+};
 
 export const ConfirmRemoveModal: React.FC<{ copies: number; onConfirm: () => void; onCancel: () => void }> = ({ copies, onConfirm, onCancel }) => (
   <Overlay>
