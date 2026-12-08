@@ -117,7 +117,7 @@ export async function assembleFullUser(userId: string, email: string): Promise<F
   // Consulta à parte de propósito: se a migration de app_mode ainda não foi aplicada, o erro
   // aqui só faz o usuário cair em 'full' em vez de derrubar o GET /me inteiro.
   const { data: modeRow } = await supabase.from('profiles').select('app_mode').eq('id', userId).maybeSingle();
-  const appMode: 'full' | 'standard' = modeRow?.app_mode === 'standard' ? 'standard' : 'full';
+  const appMode: 'full' | 'standard' = modeRow?.app_mode === 'full' ? 'full' : 'standard';
 
   const [cardsRows, friendsRes, foldersRes, wishlistRes] = await Promise.all([
     fetchAllRows<{ card_id: string; is_owned: boolean; is_for_trade: boolean; variations: any }>((from, to) =>

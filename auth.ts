@@ -47,6 +47,16 @@ export function warmBackend(): void {
     .finally(() => clearTimeout(timer));
 }
 
+// Modo do app: o servidor manda `appMode` quando tem a coluna; senão (backend antigo/coluna
+// ausente) vale o último modo escolhido neste aparelho, e por fim o padrão (standard). Assim a
+// escolha do usuário nunca volta sozinha pra outro modo.
+const modeKey = (id: string) => `appMode:${id}`;
+const withAppMode = (u: User): User => {
+  let local: string | null = null;
+  try { local = localStorage.getItem(modeKey(u.id)); } catch { /* sem storage */ }
+  return { ...u, appMode: u.appMode ?? (local === 'full' ? 'full' : 'standard') };
+};
+
 async function fetchAppUser(): Promise<User> {
   const token = await getAccessToken();
   if (!token) throw new AuthError('Sessão não encontrada.');
@@ -58,7 +68,7 @@ async function fetchAppUser(): Promise<User> {
     throw new AuthError(await parseErrorMessage(response, 'Não foi possível carregar os dados da conta.'));
   }
   const body = await response.json();
-  return body.user;
+  return withAppMode(body.user);
 }
 
 export const registerUser = async (username: string, email: string, password: string): Promise<User> => {
@@ -135,8 +145,9 @@ export const persistUser = async (user: User, baseline?: Record<string, UserCard
     avatarUrl: user.avatarUrl,
     folders: user.folders || [],
     wishlist: user.wishlist || [],
-    appMode: user.appMode || 'full',
+    appMode: user.appMode || 'standard',
   };
+  try { localStorage.setItem(modeKey(user.id), payload.appMode); } catch { /* sem storage */ }
   if (baseline) {
     payload.cardsDiff = computeCardsDiff(baseline, user.ownedCards);
   } else {
@@ -188,7 +199,7 @@ export const addFriendByCode = async (code: string): Promise<{ user?: User; erro
   }
 
   const body = await response.json();
-  return { user: body.user };
+  return { user: withAppMode(body.user) };
 };
 
 export const removeFriend = async (friendUserId: string): Promise<User | null> => {
@@ -202,7 +213,7 @@ export const removeFriend = async (friendUserId: string): Promise<User | null> =
 
   if (!response.ok) return null;
   const body = await response.json();
-  return body.user;
+  return withAppMode(body.user);
 };
 
 export const changePassword = async (currentPassword: string, newPassword: string): Promise<{ ok: boolean; error?: string }> => {
