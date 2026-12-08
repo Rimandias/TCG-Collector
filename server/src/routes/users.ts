@@ -53,6 +53,7 @@ const userDataSchema = z.object({
   cardsDiff: cardsDiffSchema.optional(),
   folders: z.array(folderSchema).max(200).default([]),
   wishlist: z.array(z.string().regex(cardIdPattern)).max(5000).default([]),
+  appMode: z.enum(['full', 'standard']).optional(),
 });
 
 usersRouter.get(

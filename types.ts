@@ -132,6 +132,8 @@ export interface User {
   friends: Friend[];
   folders?: TradeFolder[];
   wishlist?: string[];
+  // Modo do app, guardado no perfil (profiles.app_mode). Ausente = 'full'.
+  appMode?: 'full' | 'standard';
 }
 
 export interface TradeFolderVariationSelection {

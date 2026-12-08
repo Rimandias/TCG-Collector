@@ -345,6 +345,8 @@ export const getInitialCardData = (cardId: string): UserCardData => {
   };
 };
 
+export const isStandardMode = (user: User): boolean => user.appMode === 'standard';
+
 export const updateCardStatus = (user: User, cardId: string, updates: Partial<UserCardData>): User => {
   const current = user.ownedCards[cardId] || getInitialCardData(cardId);
   const updatedCard = { ...current, ...updates };

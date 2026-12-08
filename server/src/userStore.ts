@@ -102,6 +102,7 @@ export interface FullUser {
   friends: FriendEntry[];
   folders: { id: string; name: string; cardIds: string[]; visibleToFriends: boolean; variationSelections: Record<string, TradeFolderVariationSelection[]>; hiddenCardIds: string[]; shareToken: string | null }[];
   wishlist: string[];
+  appMode: 'full' | 'standard';
 }
 
 export async function assembleFullUser(userId: string, email: string): Promise<FullUser | null> {
@@ -112,6 +113,11 @@ export async function assembleFullUser(userId: string, email: string): Promise<F
     .maybeSingle();
   if (profileErr) throw profileErr;
   if (!profile) return null;
+
+  // Consulta à parte de propósito: se a migration de app_mode ainda não foi aplicada, o erro
+  // aqui só faz o usuário cair em 'full' em vez de derrubar o GET /me inteiro.
+  const { data: modeRow } = await supabase.from('profiles').select('app_mode').eq('id', userId).maybeSingle();
+  const appMode: 'full' | 'standard' = modeRow?.app_mode === 'standard' ? 'standard' : 'full';
 
   const [cardsRows, friendsRes, foldersRes, wishlistRes] = await Promise.all([
     fetchAllRows<{ card_id: string; is_owned: boolean; is_for_trade: boolean; variations: any }>((from, to) =>
@@ -156,6 +162,7 @@ export async function assembleFullUser(userId: string, email: string): Promise<F
     friends,
     folders,
     wishlist,
+    appMode,
   };
 }
 
@@ -212,6 +219,7 @@ export interface UserDataInput {
   cardsDiff?: { changed: Record<string, { isOwned?: boolean; isForTrade?: boolean; variations?: Record<string, any> }>; removed: string[] };
   folders?: { id: string; name: string; cardIds: string[]; visibleToFriends?: boolean; variationSelections?: Record<string, TradeFolderVariationSelection[]>; hiddenCardIds?: string[] }[];
   wishlist?: string[];
+  appMode?: 'full' | 'standard';
 }
 
 // Serializa deterministicamente pra comparação (ordena chaves de objetos recursivamente) -
@@ -323,6 +331,13 @@ export function replaceUserData(userId: string, data: UserDataInput): Promise<{ 
 
 async function replaceUserDataUnlocked(userId: string, data: UserDataInput): Promise<{ friendCode: string; isPremium: boolean }> {
   const folders = data.folders || [];
+
+  // Separado do update principal pelo mesmo motivo do SELECT em assembleFullUser: sem a
+  // coluna ainda criada, falha só aqui (logada) e nunca bloqueia o salvamento do resto.
+  if (data.appMode) {
+    const { error } = await supabase.from('profiles').update({ app_mode: data.appMode }).eq('id', userId);
+    if (error) console.warn('Não foi possível salvar app_mode (migration aplicada?):', error.message);
+  }
 
   const profileUpdatePromise = supabase
     .from('profiles')

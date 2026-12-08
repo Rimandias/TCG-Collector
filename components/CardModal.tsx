@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Card, User, CardCondition, LANGUAGE_OPTIONS, ConditionDetails } from '../types';
-import { updateCardStatus, getCardTotalQuantity, getNormalizedVariations, getCompleteCardNumber, getCardEstimatedValue, adjustLanguageQuantity, setLanguagePrice, renameLanguageEntry, getVariationSubtotal, reconcileVariationsWithApiFlags, getCardVariationTypes, getVariationSlot } from '../db';
+import { updateCardStatus, getCardTotalQuantity, getNormalizedVariations, getCompleteCardNumber, getCardEstimatedValue, adjustLanguageQuantity, setLanguagePrice, renameLanguageEntry, getVariationSubtotal, reconcileVariationsWithApiFlags, getCardVariationTypes, getVariationSlot, isStandardMode } from '../db';
 import { fetchCardStats, CardPriceStats, fetchCardVariants, CardVariantInfo } from '../api';
 import CardImage from './CardImage';
 
@@ -17,6 +17,9 @@ interface CardModalProps {
 
 const CardModal: React.FC<CardModalProps> = ({ card, user, onUpdateUser, onClose, showWarnings = false }) => {
   const [activeTab, setActiveTab] = useState<'variations' | 'price'>('variations');
+  // Standard mode: só a aba de preço médio, imagem maior, sem quantidade/qualidade/preço próprio.
+  const standard = isStandardMode(user);
+  const tab = standard ? 'price' : activeTab;
   const [expandedVariation, setExpandedVariation] = useState<string | null>('Standard');
   const [priceStats, setPriceStats] = useState<CardPriceStats>({});
   const [showFullscreen, setShowFullscreen] = useState(false);
@@ -217,7 +220,7 @@ const CardModal: React.FC<CardModalProps> = ({ card, user, onUpdateUser, onClose
           
           <div
             onClick={onClose}
-            className="relative w-32 aspect-[2/2.8] rounded-2xl overflow-hidden shadow-2xl mb-3 cursor-pointer"
+            className={`relative ${standard ? 'w-52' : 'w-32'} aspect-[2/2.8] rounded-2xl overflow-hidden shadow-2xl mb-3 cursor-pointer`}
           >
             <CardImage
               src={card.imageUrlHiRes || card.imageUrl}
@@ -236,13 +239,15 @@ const CardModal: React.FC<CardModalProps> = ({ card, user, onUpdateUser, onClose
           
           <h2 className="text-base font-bold text-slate-800 mb-0.5 text-center uppercase tracking-tight">{card.name}</h2>
           <p className="text-slate-400 text-[9px] uppercase tracking-widest mb-1.5">{card.rarity} • #{getCompleteCardNumber(card)}</p>
-          <div className="text-sm font-semibold text-[#616895] bg-slate-50 border border-slate-100 px-3 py-1 rounded-full text-center">
-            Total: {totalQty} cartas
-          </div>
+          {!standard && (
+            <div className="text-sm font-semibold text-[#616895] bg-slate-50 border border-slate-100 px-3 py-1 rounded-full text-center">
+              Total: {totalQty} cartas
+            </div>
+          )}
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex border-t border-slate-50 flex-shrink-0">
+        {!standard && <div className="flex border-t border-slate-50 flex-shrink-0">
           <button 
             onClick={() => setActiveTab('variations')}
             className={`flex-1 py-3 text-[10px] uppercase tracking-widest transition-colors font-semibold ${activeTab === 'variations' ? 'text-[#616895] border-b-2 border-[#616895]' : 'text-slate-300 hover:text-slate-400'}`}
@@ -255,11 +260,11 @@ const CardModal: React.FC<CardModalProps> = ({ card, user, onUpdateUser, onClose
           >
             Preço Médio
           </button>
-        </div>
+        </div>}
 
         {/* Active Tab Content */}
         <div className="px-4 pb-4 pt-2 flex-1 overflow-y-auto min-h-0">
-          {activeTab === 'variations' ? (
+          {tab === 'variations' ? (
             variantInfo === null ? (
               // Enquanto não sabemos quais variações a carta realmente tem, mostra um
               // carregando em vez da lista inteira sem filtro (que "piscava" Standard e
