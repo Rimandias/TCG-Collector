@@ -132,7 +132,7 @@ export interface User {
   friends: Friend[];
   folders?: TradeFolder[];
   wishlist?: string[];
-  // Modo do app, guardado no perfil (profiles.app_mode). Ausente = 'full'.
+  // Modo do app, guardado no perfil (profiles.app_mode). Ausente = 'standard'.
   appMode?: 'full' | 'standard';
 }
 

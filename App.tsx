@@ -448,24 +448,6 @@ const App: React.FC = () => {
         </div>
       </header>
 
-      {/* Toggle Full / Standard: troca o modo (salvo no perfil) e explica o modo escolhido. */}
-      <div className="flex-shrink-0 px-4 py-1.5 bg-white border-b border-slate-100">
-        <div className="flex bg-[var(--color-surface)] p-0.5 rounded-md border border-[var(--color-border)]">
-          {([['full', 'Full mode'], ['standard', 'Standard mode']] as [AppMode, string][]).map(([mode, label]) => (
-            <button
-              key={mode}
-              onClick={() => {
-                if ((user.appMode || 'full') !== mode) handleUpdateUser({ ...user, appMode: mode });
-                showModeInfo(mode);
-              }}
-              className={`flex-1 py-1.5 rounded-sm text-[11px] transition-all ${(user.appMode || 'full') === mode ? 'bg-white text-[var(--color-primary)] shadow-[var(--shadow-tab)] font-medium' : 'text-[var(--color-text-muted)]'}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-
       {modeInfo && <ModeInfoModal mode={modeInfo} onClose={() => setModeInfo(null)} />}
 
       {/* md:px-32 dá ~128px de respiro nas laterais no desktop, sem mexer no header nem no

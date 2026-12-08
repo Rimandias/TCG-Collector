@@ -3,6 +3,8 @@ import React, { useRef, useState } from 'react';
 import { User } from '../types';
 import { addFriendByCode, removeFriend as removeFriendRequest, changePassword, deleteAccount, persistUser } from '../auth';
 import { importCollectionCsv, ImportSummary } from '../csvImport';
+import { ModeInfoModal, AppMode, isModeInfoHidden } from '../components/ModeModals';
+import { isStandardMode } from '../db';
 
 interface SettingsViewProps {
   user: User;
@@ -29,6 +31,8 @@ const EyeOffIcon = () => (
 );
 
 const SettingsView: React.FC<SettingsViewProps> = ({ user, onUpdateUser, onLogout }) => {
+  const [modeInfo, setModeInfo] = useState<AppMode | null>(null);
+  const currentMode: AppMode = isStandardMode(user) ? 'standard' : 'full';
   const [editingName, setEditingName] = useState(false);
   const [newName, setNewName] = useState(user.username);
   const [currentPassword, setCurrentPassword] = useState('');
@@ -222,6 +226,24 @@ const SettingsView: React.FC<SettingsViewProps> = ({ user, onUpdateUser, onLogou
       </div>
 
       <div className="space-y-8 pb-10">
+        <section className="bg-slate-50 rounded-2xl p-6 border border-slate-100">
+          <h4 className="text-[10px] text-slate-300 uppercase tracking-widest mb-3">Modo do app</h4>
+          <div className="flex bg-white p-1 rounded-md border border-slate-200">
+            {([['full', 'Full mode'], ['standard', 'Standard mode']] as [AppMode, string][]).map(([mode, label]) => (
+              <button
+                key={mode}
+                onClick={() => {
+                  if (currentMode !== mode) onUpdateUser({ ...user, appMode: mode });
+                  if (!isModeInfoHidden(mode)) setModeInfo(mode);
+                }}
+                className={`flex-1 py-2 rounded-sm text-xs transition-all ${currentMode === mode ? 'bg-[#616895] text-white font-medium' : 'text-slate-400'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </section>
+
         <section className="bg-slate-50 rounded-2xl p-6 border border-slate-100">
           <div className="flex items-center gap-6 mb-8">
              <div className="relative group">
@@ -562,6 +584,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({ user, onUpdateUser, onLogou
           </div>
         </div>
       )}
+      {modeInfo && <ModeInfoModal mode={modeInfo} onClose={() => setModeInfo(null)} />}
     </div>
   );
 };
