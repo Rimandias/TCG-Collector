@@ -34,13 +34,8 @@ const SetProgressBar: React.FC<SetProgressBarProps> = ({ stats, size = 'md', hid
 
   if (tier) {
     const t = TIER_SINGLE[tier];
-    // Complete set = o set inteiro (regulares + secretas), não só as secretas; sem secretas
-    // isso dá igual ao Base set.
-    const complete = tier === 'complete';
-    const total = complete ? stats.regularTotal + stats.secretTotal : stats[t.total];
-    const percent = complete
-      ? total > 0 ? ((stats.regularOwned + stats.secretOwned) / total) * 100 : 0
-      : stats[t.fill];
+    const percent = tier === 'complete' ? stats.completePercent : stats[t.fill];
+    const total = tier === 'complete' ? stats.regularTotal + stats.secretTotal : stats[t.total];
     return (
       <div className="w-full space-y-1">
         <div className={`relative w-full ${height} bg-slate-100 rounded-full overflow-hidden`}>
@@ -69,7 +64,7 @@ const SetProgressBar: React.FC<SetProgressBarProps> = ({ stats, size = 'md', hid
   // LARGURA visual de cada camada é 0 quando o total dela é 0, mesmo a % de pontuação sendo
   // 100 - só a cor/número usam o valor de pontuação de verdade.
   const regularFill = stats.regularTotal > 0 ? stats.regularPercent : 0;
-  const secretFill = stats.secretTotal > 0 ? stats.secretPercent : 0;
+  const secretFill = stats.secretTotal > 0 ? stats.completePercent : 0;
   const variationFill = stats.variationTotal > 0 ? stats.variationPercent : 0;
 
   return (

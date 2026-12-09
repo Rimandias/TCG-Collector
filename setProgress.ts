@@ -8,6 +8,8 @@ export type SetTierColor = 'green' | 'blue' | 'purple';
 export interface SetTierStats {
   regularPercent: number;
   secretPercent: number;
+  // Complete Set = set inteiro (regulares + secretas) - é o que as barras/bolinhas mostram no tier Complete.
+  completePercent: number;
   variationPercent: number;
   totalPercent: number;
   tierColor: SetTierColor;
@@ -45,12 +47,15 @@ const buildStats = (
 ): SetTierStats => {
   const regularPercent = regularTotal > 0 ? (regularOwned / regularTotal) * 100 : 100;
   const secretPercent = secretTotal > 0 ? (secretOwned / secretTotal) * 100 : 100;
+  const completeTotal = regularTotal + secretTotal;
+  const completePercent = completeTotal > 0 ? ((regularOwned + secretOwned) / completeTotal) * 100 : 100;
   const variationPercent = variationTotal > 0 ? (variationOwned / variationTotal) * 100 : 0;
   const tierColor: SetTierColor = regularPercent < 100 ? 'green' : secretPercent < 100 ? 'blue' : 'purple';
 
   return {
     regularPercent,
     secretPercent,
+    completePercent,
     variationPercent,
     totalPercent: regularPercent + secretPercent + variationPercent,
     tierColor,
