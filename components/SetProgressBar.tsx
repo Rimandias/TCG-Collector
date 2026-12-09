@@ -34,13 +34,16 @@ const SetProgressBar: React.FC<SetProgressBarProps> = ({ stats, size = 'md', hid
 
   if (tier) {
     const t = TIER_SINGLE[tier];
-    const percent = stats[t.fill];
+    // Sem secretas, Complete set é igual ao Base set: usa a % (e o total) das regulares.
+    const same = tier === 'complete' && stats.secretTotal === 0;
+    const percent = same ? stats.regularPercent : stats[t.fill];
+    const total = same ? stats.regularTotal : stats[t.total];
     return (
       <div className="w-full space-y-1">
         <div className={`relative w-full ${height} bg-slate-100 rounded-full overflow-hidden`}>
           <div
             className={`absolute inset-y-0 left-0 rounded-full ${t.bar} transition-all duration-700`}
-            style={{ width: `${stats[t.total] > 0 ? percent : 0}%` }}
+            style={{ width: `${total > 0 ? percent : 0}%` }}
           />
         </div>
         {!hideLabel && (
