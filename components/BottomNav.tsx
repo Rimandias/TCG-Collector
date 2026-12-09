@@ -24,7 +24,7 @@ const BottomNav: React.FC<BottomNavProps> = ({ activeTab, setActiveTab }) => {
   ];
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-white/10 backdrop-blur-xl shadow-[var(--shadow-nav)] h-16 flex items-stretch z-50">
+    <nav className="fixed bottom-0 left-0 right-0 bg-white/70 backdrop-blur-xl shadow-[var(--shadow-nav)] h-16 flex items-stretch z-50">
       {tabs.map(tab => (
         <button
           key={tab.id}

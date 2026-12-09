@@ -565,7 +565,7 @@ const HomeView: React.FC<HomeViewProps> = ({
         </div>
 
         <div className="mt-5 space-y-2">
-          <SetProgressBar stats={tierStats} />
+          <SetProgressBar stats={tierStats} tier={tier} />
           <div className="flex items-center justify-between">
             <TierDots stats={tierStats} />
             {selectedSet.symbolUrl && (

@@ -10,15 +10,44 @@ interface SetProgressBarProps {
   // Esconde o número percentual embaixo da barra - usado nos lugares muito compactos (grade
   // de eras, mini-tiles) onde não há espaço pra também mostrar o texto sem espremer o resto.
   hideLabel?: boolean;
+  // Quando informado, mostra só a barra daquele tier (cor e % próprias) em vez das 3 camadas
+  // sobrepostas.
+  tier?: 'base' | 'complete' | 'master';
 }
 
-const SetProgressBar: React.FC<SetProgressBarProps> = ({ stats, size = 'md', hideLabel = false }) => {
+const TIER_SINGLE = {
+  base: { fill: 'regularPercent', total: 'regularTotal', bar: 'bg-[var(--color-base)]', text: 'text-[var(--color-base)]' },
+  complete: { fill: 'secretPercent', total: 'secretTotal', bar: 'bg-[var(--color-complete)]', text: 'text-[var(--color-complete)]' },
+  master: { fill: 'variationPercent', total: 'variationTotal', bar: 'bg-[var(--color-master)]', text: 'text-[var(--color-master)]' },
+} as const;
+
+const SetProgressBar: React.FC<SetProgressBarProps> = ({ stats, size = 'md', hideLabel = false, tier }) => {
   const height = size === 'sm' ? 'h-1.5' : 'h-2';
 
   if (!stats) {
     return (
       <div className={`w-full ${height} bg-slate-100 rounded-full overflow-hidden`}>
         <div className={`h-full w-1/4 bg-slate-200 animate-pulse`} />
+      </div>
+    );
+  }
+
+  if (tier) {
+    const t = TIER_SINGLE[tier];
+    const percent = stats[t.fill];
+    return (
+      <div className="w-full space-y-1">
+        <div className={`relative w-full ${height} bg-slate-100 rounded-full overflow-hidden`}>
+          <div
+            className={`absolute inset-y-0 left-0 rounded-full ${t.bar} transition-all duration-700`}
+            style={{ width: `${stats[t.total] > 0 ? percent : 0}%` }}
+          />
+        </div>
+        {!hideLabel && (
+          <p className={`text-[10px] uppercase tracking-widest font-semibold ${t.text}`}>
+            {Math.round(percent)}%
+          </p>
+        )}
       </div>
     );
   }

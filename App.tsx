@@ -322,20 +322,31 @@ const App: React.FC = () => {
         return (
           <Suspense fallback={<ViewLoadingFallback />}>
             {isStandardMode(user) ? (
-              <div className="px-6 pt-8 text-center space-y-3 animate-in fade-in duration-500">
+              <div className="animate-in fade-in duration-500 px-6 pb-8 pt-4">
                 <h2 className="text-2xl text-slate-800">Trocas</h2>
                 <p className="text-slate-400 text-xs">As Trocas só funcionam no Full Mode, que registra quantidade, qualidade, idioma e preço de cada carta.</p>
                 <button
                   onClick={() => { handleUpdateUser({ ...user, appMode: 'full' }); showModeInfo('full'); }}
-                  className="px-5 py-2.5 bg-[#616895] text-white text-sm rounded-md"
+                  className="mt-4 w-full py-2.5 bg-[var(--color-primary)] text-white text-sm rounded-md shadow-[var(--shadow-tab)]"
                 >
                   Mudar para o Full Mode
                 </button>
-                <div className="text-left pt-4 space-y-2">
-                  <h3 className="text-sm font-semibold text-slate-700">Como funcionam as Trocas?</h3>
-                  {TRADES_HELP.map((text, i) => (
-                    <p key={i} className="text-xs text-slate-500 leading-relaxed">{i + 1} - {text}</p>
-                  ))}
+                <h3 className="mt-8 mb-3 text-[10px] uppercase tracking-widest text-slate-400">Como funcionam as Trocas?</h3>
+                <div className="space-y-2.5">
+                  {TRADES_HELP.map((text, i) => {
+                    const important = text.startsWith('IMPORTANTE');
+                    return (
+                      <div
+                        key={i}
+                        className={`flex gap-3 p-3.5 rounded-md border shadow-[var(--shadow-inset)] ${important ? 'bg-amber-50 border-amber-200' : 'bg-[var(--color-surface)] border-[var(--color-border)]'}`}
+                      >
+                        <span className={`flex-shrink-0 w-6 h-6 rounded-full text-xs flex items-center justify-center ${important ? 'bg-amber-400 text-white' : 'bg-[var(--color-primary)] text-white'}`}>
+                          {important ? '!' : i + 1}
+                        </span>
+                        <p className="text-xs text-slate-600 leading-relaxed">{important ? text.replace('IMPORTANTE: ', '') : text}</p>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             ) : (
