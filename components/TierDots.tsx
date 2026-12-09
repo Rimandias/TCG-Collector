@@ -15,7 +15,7 @@ interface TierDotsProps {
 // abreviados aqui por espaço, mas sem inventar tradução nova pra eles.
 const TIERS: { label: string; dot: string; text: string; percent: (s: SetTierStats) => number }[] = [
   { label: 'Base', dot: 'bg-emerald-400', text: 'text-emerald-500', percent: s => s.regularPercent },
-  { label: 'Complete', dot: 'bg-[#4A90D9]', text: 'text-[#4A90D9]', percent: s => s.secretPercent },
+  { label: 'Complete', dot: 'bg-[#4A90D9]', text: 'text-[#4A90D9]', percent: s => s.completePercent },
   { label: 'Master', dot: 'bg-[#9B6BD9]', text: 'text-[#9B6BD9]', percent: s => s.variationPercent },
 ];
 
